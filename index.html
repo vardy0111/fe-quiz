@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FE対策 一問一答（30問特訓）</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+</head>
+<body class="bg-gray-100 min-h-screen flex flex-col items-center justify-center p-4">
+
+    <div class="bg-white p-6 rounded-2xl shadow-xl w-full max-w-md">
+        <h1 class="text-xl font-bold text-center mb-6 text-gray-800">💻 FE対策：基数・単位・応用（全30問）</h1>
+        
+        <div id="quiz-container" class="mb-6 min-h-[220px] flex flex-col justify-center items-center bg-gray-50 p-4 rounded-xl border border-gray-200">
+            <p id="progress-text" class="text-xs text-gray-500 mb-2 w-full text-right"></p>
+            <p id="question-text" class="text-lg font-semibold text-gray-700 text-center leading-relaxed"></p>
+            
+            <div id="answer-area" class="hidden mt-4 w-full flex flex-col items-center">
+                <p id="answer-text" class="text-xl font-bold text-emerald-600 mb-3"></p>
+                <p id="explanation-text" class="text-sm text-gray-600 bg-emerald-50 p-3 rounded-lg w-full text-left leading-relaxed"></p>
+            </div>
+        </div>
+
+        <div class="flex gap-4 justify-center">
+            <button id="btn-action" onclick="toggleAnswer()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-3 px-4 rounded-xl transition">
+                答えと解説を表示
+            </button>
+            <button id="btn-next" onclick="nextQuestion()" class="w-full bg-gray-800 hover:bg-gray-900 text-white font-medium py-3 px-4 rounded-xl transition hidden">
+                次の問題
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // 試験対策用の問題データ（全30問）
+        const quizData = [
+            // --- 単位変換編（10問） ---
+            { question: "1バイト（Byte）は、何ビット（bit）？", answer: "8ビット", explanation: "コンピュータの情報の最小単位がビットです。8個集まって1バイトになります。" },
+            { question: "1KB（キロバイト）は、正確には何バイト？", answer: "1024バイト", explanation: "2進数の世界では、1000ではなく 2の10乗（=1024）で単位が上がります。" },
+            { question: "1MB（メガバイト）は、何KB？", answer: "1024KB", explanation: "KBの次がMBです。バイトに換算すると 1024 × 1024 バイト（2の20乗）になります。" },
+            { question: "1GB（ギガバイト）は、何MB？", answer: "1024MB", explanation: "MBの次がGBです。スマホの通信量やメモリの容量でよく使われる単位ですね。" },
+            { question: "1TB（テラバイト）は、何GB？", answer: "1024GB", explanation: "GBの次がTBです。ハードディスクなどの大容量ストレージで使われます。" },
+            { question: "1ミリ秒（ms）は、1秒の何分の1？", answer: "1000分の1秒", explanation: "10のマイナス3乗秒です。「ミリ」はミリメートルと同じで1000分の1を表します。" },
+            { question: "1マイクロ秒（μs）は、1秒の何分の1？", answer: "100万分の1秒", explanation: "10のマイナス6乗秒です。ミリ秒のさらに1000分の1の短さです。" },
+            { question: "1ナノ秒（ns）は、1秒の何分の1？", answer: "10億分の1秒", explanation: "10のマイナス9乗秒です。CPUやメモリの処理速度を表す際によく登場します。" },
+            { question: "通信速度の単位「bps」は何の略？", answer: "bits per second", explanation: "「1秒間に何ビットのデータを送受信できるか」を表す単位です。" },
+            { question: "クロック周波数「1GHz」のCPUは、1秒間に何回クロック信号を発生させる？", answer: "10億回", explanation: "「ギガ」は10億、「Hz（ヘルツ）」は1秒あたりの回数を表します。" },
+
+            // --- 基数変換編（10問） ---
+            { question: "2進数の「1010」を10進数で表すと？", answer: "10", explanation: "右から順に 1, 2, 4, 8の重み。(8×1) + (4×0) + (2×1) + (1×0) = 8 + 2 = 10 です。" },
+            { question: "10進数の「16」を2進数で表すと？", answer: "10000", explanation: "2の4乗が16なので、一番右（2の0乗）から数えて5桁目に1が立ちます。" },
+            { question: "2進数の「11011」を10進数で表すと？", answer: "27", explanation: "16 + 8 + 0 + 2 + 1 = 27 となります。" },
+            { question: "16進数の「F」を2進数で表すと？", answer: "1111", explanation: "16進数の1桁は、2進数の4桁に対応します。Fは10進数で15なので、8+4+2+1=15（1111）です。" },
+            { question: "16進数の「2A」を10進数で表すと？", answer: "42", explanation: "16の位が「2」、1の位が「A(=10)」。(16×2) + 10 = 32 + 10 = 42 です。" },
+            { question: "10進数の「255」を16進数で表すと？", answer: "FF", explanation: "1バイト（8ビット=11111111）の最大値です。16進数では FF となります。" },
+            { question: "2進数の「10110011」を16進数で表すと？", answer: "B3", explanation: "4桁ずつ区切ります。1011(11=B) と 0011(3) なので「B3」になります。" },
+            { question: "8進数の「10」を10進数で表すと？", answer: "8", explanation: "8進数は 0〜7 までの数字を使い、8になった瞬間に桁上がりします。" },
+            { question: "2進数の小数の重み付けにおいて、小数点第1位の重みは10進数でいくつ？", answer: "0.5（または1/2）", explanation: "小数点以下は右へ行くごとに、1/2(0.5), 1/4(0.25), 1/8(0.125)... と重みが半分になります。" },
+            { question: "2進数の「0.101」を10進数で表すと？", answer: "0.625", explanation: "(0.5×1) + (0.25×0) + (0.125×1) = 0.5 + 0.125 = 0.625 です。" },
+
+            // --- 開発・論理演算・マネジメント編（10問） ---
+            { question: "2つの入力が「異なる値」のときだけ「1」を出力する論理演算は？", answer: "XOR演算（排他的論理和）", explanation: "(1,0)や(0,1)の時は1になり、(1,1)や(0,0)の時は0になる演算です。" },
+            { question: "データ中の「1」の数が常に偶数になるように付加する、誤り検出用の1ビットを何という？", answer: "偶数パリティビット", explanation: "送信データの「1」が奇数個ならパリティを「1」にして、全体で偶数個に調整します。" },
+            { question: "表計算ソフトで、指定した範囲の左端列を検索し、対応するセルの値を返すためによく使われる関数は？", answer: "VLOOKUP関数", explanation: "業務でもマスターデータとの照合やタスク管理などで頻繁に活用される強力な関数です。" },
+            { question: "表計算ソフトで、2つの文字列が完全に同じであるかを、大文字・小文字を区別して判定する関数は？", answer: "EXACT関数", explanation: "「=A1=B1」という数式とは異なり、EXACTは大文字と小文字の違いを厳密にチェックしてTRUE/FALSEを返します。" },
+            { question: "事務処理計算に向いており、現在でも金融機関のホストコンピュータ等で広く稼働しているプログラミング言語は？", answer: "COBOL", explanation: "英語に近い構文が特徴で、長きにわたり企業の基幹システムやサブシステムを支えている言語です。" },
+            { question: "ホストコンピュータ等のOSに対し、実行するジョブの手順や必要なリソースを指示するための制御言語は？", answer: "JCL（ジョブ制御言語）", explanation: "バッチ処理の実行順序や、使用するデータセットの定義などを記述するために不可欠な言語です。" },
+            { question: "膨大なデータの統計解析やレポート出力に強みを持ち、ホスト環境などでも利用されるアナリティクス用言語・ソフトは？", answer: "SAS", explanation: "データの読み込みから集計、帳票作成までを効率よく記述できるデータ分析の標準的ツールのひとつです。" },
+            { question: "プロジェクトマネジメントにおいて、チームの作業を細かく分割し、階層状に構造化した図を何という？", answer: "WBS（Work Breakdown Structure）", explanation: "タスクの抜け漏れを防ぎ、複数人のメンバーに適切に作業を割り振るための基本となります。" },
+            { question: "ソフトウェア開発で、プロジェクト全体のスケジュールや進捗状況を管理するための横棒グラフの図法は？", answer: "ガントチャート", explanation: "縦軸にタスク、横軸に時間をとり、予定と実績を視覚的に把握するのに使われます。" },
+            { question: "プロジェクトからの離脱や引き継ぎにあたり、個人のノウハウ（暗黙知）をマニュアル（形式知）にして共有する手法は？", answer: "ナレッジマネジメント", explanation: "プロジェクトを崩壊させず、残されたメンバーが適切に業務を継続するために非常に重要な活動です。" }
+        ];
+
+        let currentIndex = 0;
+
+        function initQuiz() {
+            // 今回は出題がランダムになるようにシャッフル機能をオンにしています
+            quizData.sort(() => Math.random() - 0.5);
+            showQuestion();
+        }
+
+        function showQuestion() {
+            // 進捗表示（例: 1 / 30）
+            document.getElementById("progress-text").innerText = `${currentIndex + 1} / ${quizData.length}`;
+            
+            document.getElementById("question-text").innerText = `Q. ${quizData[currentIndex].question}`;
+            document.getElementById("answer-text").innerText = `A. ${quizData[currentIndex].answer}`;
+            document.getElementById("explanation-text").innerText = quizData[currentIndex].explanation;
+            
+            document.getElementById("answer-area").classList.add("hidden");
+            document.getElementById("btn-action").classList.remove("hidden");
+            document.getElementById("btn-next").classList.add("hidden");
+        }
+
+        function toggleAnswer() {
+            document.getElementById("answer-area").classList.remove("hidden");
+            document.getElementById("btn-action").classList.add("hidden");
+            document.getElementById("btn-next").classList.remove("hidden");
+        }
+
+        function nextQuestion() {
+            currentIndex++;
+            if (currentIndex >= quizData.length) {
+                // 30問終わったらシャッフルして最初から
+                alert("1周クリア！お疲れ様でした！シャッフルして2週目に入ります。");
+                currentIndex = 0;
+                quizData.sort(() => Math.random() - 0.5);
+            }
+            showQuestion();
+        }
+
+        initQuiz();
+    </script>
+</body>
+</html>
