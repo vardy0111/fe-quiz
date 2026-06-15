@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>マイスケジュール</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+</head>
+<body class="bg-gray-100 min-h-screen p-4 flex justify-center">
+
+    <div class="w-full max-w-md bg-white rounded-2xl shadow-xl p-6">
+        <h1 class="text-xl font-bold text-center mb-2 text-gray-800">🕒 マイスケジュール</h1>
+        <p class="text-xs text-gray-500 mb-6 text-center">※タップして直接編集できます。自動で保存されます。</p>
+        
+        <div id="schedule-container" class="space-y-3 mb-6">
+            </div>
+        
+        <button onclick="addSlot()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-3 rounded-xl transition shadow-sm">
+            ＋ 新しい予定を追加
+        </button>
+    </div>
+
+    <script>
+        // 初回のデフォルトデータ
+        const defaultSchedule = [
+            { time: "08:00", task: "朝風呂" },
+            { time: "09:00", task: "業務開始" },
+            { time: "12:00", task: "ジム（1時間）" },
+            { time: "13:00", task: "業務再開" },
+            { time: "19:00", task: "退勤・夕食" },
+            { time: "22:30", task: "プロジェクター" },
+            { time: "23:30", task: "就寝" }
+        ];
+
+        // ブラウザの保存データがあればそれを読み込み、なければデフォルトを使う
+        let schedule = JSON.parse(localStorage.getItem('myScheduleApp')) || defaultSchedule;
+
+        // 画面にスケジュールを描画する関数
+        function render() {
+            const container = document.getElementById('schedule-container');
+            container.innerHTML = ''; // 一旦クリア
+            
+            schedule.forEach((item, index) => {
+                const row = document.createElement('div');
+                row.className = "flex items-center gap-3 bg-gray-50 p-3 rounded-xl border border-gray-200 focus-within:border-blue-400 focus-within:bg-blue-50 transition";
+                
+                row.innerHTML = `
+                    <input type="time" value="${item.time}" onchange="updateTime(${index}, this.value)" class="bg-transparent font-bold text-gray-700 focus:outline-none w-24 text-lg">
+                    <input type="text" value="${item.task}" onchange="updateTask(${index}, this.value)" class="bg-transparent flex-1 text-gray-800 focus:outline-none" placeholder="予定を入力">
+                    <button onclick="deleteSlot(${index})" class="text-red-300 hover:text-red-500 font-bold px-2 text-xl">×</button>
+                `;
+                container.appendChild(row);
+            });
+            
+            // 変更内容をブラウザに保存
+            localStorage.setItem('myScheduleApp', JSON.stringify(schedule));
+        }
+
+        // 時間が変更された時
+        function updateTime(index, newTime) {
+            schedule[index].time = newTime;
+            render();
+        }
+
+        // 予定の内容が変更された時
+        function updateTask(index, newTask) {
+            schedule[index].task = newTask;
+            render();
+        }
+
+        // 予定を新しく追加する時
+        function addSlot() {
+            schedule.push({ time: "12:00", task: "新しい予定" });
+            render();
+        }
+
+        // 予定を削除する時
+        function deleteSlot(index) {
+            if(confirm("この予定を削除しますか？")) {
+                schedule.splice(index, 1);
+                render();
+            }
+        }
+
+        // 起動時に実行
+        render();
+    </script>
+</body>
+</html>
