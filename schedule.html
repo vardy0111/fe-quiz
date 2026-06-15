@@ -3,26 +3,44 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>マイスケジュール</title>
+    <title>マイスケジュール（週間）</title>
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
 </head>
-<body class="bg-gray-100 min-h-screen p-4 flex justify-center">
+<body class="bg-gray-100 min-h-screen p-4 flex justify-center items-start">
 
-    <div class="w-full max-w-md bg-white rounded-2xl shadow-xl p-6">
+    <div class="w-full max-w-md bg-white rounded-2xl shadow-xl p-6 mt-4">
         <h1 class="text-xl font-bold text-center mb-2 text-gray-800">🕒 マイスケジュール</h1>
-        <p class="text-xs text-gray-500 mb-6 text-center">※タップして直接編集できます。自動で保存されます。</p>
+        <p class="text-xs text-gray-500 mb-6 text-center">※タップして編集・時間は自動で並び替わります</p>
+        
+        <div class="flex justify-between gap-1 mb-6 bg-gray-100 p-1 rounded-xl">
+            <button onclick="changeDay('月')" id="tab-月" class="flex-1 py-2 text-xs font-bold rounded-lg transition">月</button>
+            <button onclick="changeDay('火')" id="tab-火" class="flex-1 py-2 text-xs font-bold rounded-lg transition">火</button>
+            <button onclick="changeDay('水')" id="tab-水" class="flex-1 py-2 text-xs font-bold rounded-lg transition">水</button>
+            <button onclick="changeDay('木')" id="tab-木" class="flex-1 py-2 text-xs font-bold rounded-lg transition">木</button>
+            <button onclick="changeDay('金')" id="tab-金" class="flex-1 py-2 text-xs font-bold rounded-lg transition">金</button>
+            <button onclick="changeDay('土')" id="tab-土" class="flex-1 py-2 text-xs font-bold rounded-lg transition text-red-500">土</button>
+            <button onclick="changeDay('日')" id="tab-日" class="flex-1 py-2 text-xs font-bold rounded-lg transition text-red-500">日</button>
+        </div>
+
+        <div class="mb-4 flex justify-between items-center border-b border-gray-100 pb-2">
+            <h2 id="current-day-title" class="text-lg font-bold text-gray-700">月曜日の予定</h2>
+            <span id="slot-count" class="text-xs text-gray-400"></span>
+        </div>
         
         <div id="schedule-container" class="space-y-3 mb-6">
             </div>
         
-        <button onclick="addSlot()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-3 rounded-xl transition shadow-sm">
-            ＋ 新しい予定を追加
+        <button onclick="addSlot()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-3 rounded-xl transition shadow-sm flex justify-center items-center gap-2">
+            <span>＋ 新しい予定を追加</span>
         </button>
     </div>
 
     <script>
-        // 初回のデフォルトデータ
-        const defaultSchedule = [
+        const days = ["月", "火", "水", "木", "金", "土", "日"];
+        let currentDay = "月"; // 初期表示は月曜日
+
+        // 平日のデフォルトルーティン
+        const defaultWeekday = [
             { time: "08:00", task: "朝風呂" },
             { time: "09:00", task: "業務開始" },
             { time: "12:00", task: "ジム（1時間）" },
@@ -32,57 +50,109 @@
             { time: "23:30", task: "就寝" }
         ];
 
-        // ブラウザの保存データがあればそれを読み込み、なければデフォルトを使う
-        let schedule = JSON.parse(localStorage.getItem('myScheduleApp')) || defaultSchedule;
+        // 週末のデフォルトルーティン
+        const defaultWeekend = [
+            { time: "09:00", task: "起床・朝風呂" },
+            { time: "12:00", task: "ランチ" },
+            { time: "15:00", task: "自由時間・趣味" },
+            { time: "19:00", task: "夕食" },
+            { time: "23:00", task: "就寝" }
+        ];
 
-        // 画面にスケジュールを描画する関数
+        // データの初期化（LocalStorageから読み込み、なければデフォルトを作成）
+        let schedules = JSON.parse(localStorage.getItem('myMultiScheduleApp'));
+        
+        if (!schedules) {
+            schedules = {};
+            days.forEach(day => {
+                schedules[day] = (day === "土" || day === "日") 
+                    ? JSON.parse(JSON.stringify(defaultWeekend)) 
+                    : JSON.parse(JSON.stringify(defaultWeekday));
+            });
+        }
+
+        // 時間の昇順で並び替える関数
+        function sortCurrentSchedule() {
+            schedules[currentDay].sort((a, b) => {
+                if (!a.time) return 1;
+                if (!b.time) return -1;
+                return a.time.localeCompare(b.time);
+            });
+        }
+
+        // 画面を描画する関数
         function render() {
+            // 1. タブの見た目を更新
+            days.forEach(day => {
+                const tab = document.getElementById(`tab-${day}`);
+                if (day === currentDay) {
+                    tab.className = "flex-1 py-2 text-xs font-bold rounded-lg transition bg-white shadow-sm text-blue-600";
+                } else {
+                    const isWeekend = (day === "土" || day === "日");
+                    tab.className = `flex-1 py-2 text-xs font-bold rounded-lg transition hover:bg-gray-200 text-gray-500 ${isWeekend ? 'text-red-400' : ''}`;
+                }
+            });
+
+            // 2. タイトルと件数の更新
+            document.getElementById('current-day-title').innerText = `${currentDay}曜日の予定`;
+            document.getElementById('slot-count').innerText = `全 ${schedules[currentDay].length} 件`;
+
+            // 3. スケジュールリストの生成
             const container = document.getElementById('schedule-container');
-            container.innerHTML = ''; // 一旦クリア
+            container.innerHTML = '';
             
-            schedule.forEach((item, index) => {
+            schedules[currentDay].forEach((item, index) => {
                 const row = document.createElement('div');
-                row.className = "flex items-center gap-3 bg-gray-50 p-3 rounded-xl border border-gray-200 focus-within:border-blue-400 focus-within:bg-blue-50 transition";
+                row.className = "flex items-center gap-3 bg-gray-50 p-3 rounded-xl border border-gray-200 focus-within:border-blue-400 focus-within:bg-blue-50 transition animate-fade-in";
                 
                 row.innerHTML = `
                     <input type="time" value="${item.time}" onchange="updateTime(${index}, this.value)" class="bg-transparent font-bold text-gray-700 focus:outline-none w-24 text-lg">
                     <input type="text" value="${item.task}" onchange="updateTask(${index}, this.value)" class="bg-transparent flex-1 text-gray-800 focus:outline-none" placeholder="予定を入力">
-                    <button onclick="deleteSlot(${index})" class="text-red-300 hover:text-red-500 font-bold px-2 text-xl">×</button>
+                    <button onclick="deleteSlot(${index})" class="text-gray-300 hover:text-red-500 font-bold px-2 text-xl transition">×</button>
                 `;
                 container.appendChild(row);
             });
             
-            // 変更内容をブラウザに保存
-            localStorage.setItem('myScheduleApp', JSON.stringify(schedule));
+            // 4. LocalStorageに状態を保存
+            localStorage.setItem('myMultiScheduleApp', JSON.stringify(schedules));
         }
 
-        // 時間が変更された時
+        // 曜日を切り替える関数
+        function changeDay(day) {
+            currentDay = day;
+            render();
+        }
+
+        // 時間が変更された時（変更後に自動ソート）
         function updateTime(index, newTime) {
-            schedule[index].time = newTime;
+            schedules[currentDay][index].time = newTime;
+            sortCurrentSchedule();
             render();
         }
 
         // 予定の内容が変更された時
         function updateTask(index, newTask) {
-            schedule[index].task = newTask;
-            render();
+            schedules[currentDay][index].task = newTask;
+            localStorage.setItem('myMultiScheduleApp', JSON.stringify(schedules));
         }
 
-        // 予定を新しく追加する時
+        // 予定を新しく追加する時（追加後に自動ソート）
         function addSlot() {
-            schedule.push({ time: "12:00", task: "新しい予定" });
+            schedules[currentDay].push({ time: "12:00", task: "新しい予定" });
+            sortCurrentSchedule();
             render();
         }
 
         // 予定を削除する時
         function deleteSlot(index) {
             if(confirm("この予定を削除しますか？")) {
-                schedule.splice(index, 1);
+                schedules[currentDay].splice(index, 1);
                 render();
             }
         }
 
-        // 起動時に実行
+        // 初回起動時の実行
+        days.forEach(day => sortCurrentSchedule()); // 全曜日を一度ソート
         render();
     </script>
 </body>
